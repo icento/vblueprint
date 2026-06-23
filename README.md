@@ -9,10 +9,22 @@ persisted as **git-tracked docs that are the source of truth** the code must fol
 
 See [`DESIGN.md`](./DESIGN.md) for the full rationale and architecture.
 
-## Install (local / development)
+## Install
+
+From the published marketplace, inside any Claude Code session:
 
 ```bash
-claude --plugin-dir ./vblueprint
+/plugin marketplace add icento/vblueprint
+/plugin install vblueprint@vblueprint
+```
+
+`vblueprint@vblueprint` is `<plugin>@<marketplace>`. The bundled hooks (`SessionStart` reminder,
+`PostToolUse` drift check) load automatically on install.
+
+For local development against a clone:
+
+```bash
+claude --plugin-dir /path/to/vblueprint
 ```
 
 Then, inside the target repo's Claude Code session:

@@ -1,12 +1,24 @@
 {
-  "version": "1",
-  "marketplace": {
-    "vblueprint": {
+  "name": "vblueprint",
+  "owner": {
+    "name": "icento",
+    "email": "ky.dangthe@icento.com.vn"
+  },
+  "description": "Spec-driven, design-first software workflow for Claude Code.",
+  "plugins": [
+    {
       "name": "vblueprint",
+      "source": "./",
       "displayName": "vblueprint",
-      "description": "Spec-driven, design-first workflow: clarify → design → plan → review → implement → QA, persisted as git-tracked docs that are the source of truth.",
-      "source": { "source": "github", "repo": "icento/vblueprint", "path": "./" },
-      "version": "0.1.0"
+      "description": "Spec-driven, design-first workflow: clarify → design → plan → review → implement → QA, persisted as git-tracked blueprint docs that are the source of truth.",
+      "author": {
+        "name": "icento",
+        "email": "ky.dangthe@icento.com.vn"
+      },
+      "homepage": "https://github.com/icento/vblueprint",
+      "repository": "https://github.com/icento/vblueprint",
+      "license": "MIT",
+      "keywords": ["spec-driven", "design-first", "workflow", "source-of-truth", "qa", "blueprint"]
     }
-  }
+  ]
 }

@@ -7,6 +7,8 @@
     "name": "icento",
     "email": "ky.dangthe@icento.com.vn"
   },
+  "homepage": "https://github.com/icento/vblueprint",
+  "repository": "https://github.com/icento/vblueprint",
   "keywords": ["spec-driven", "design-first", "workflow", "source-of-truth", "qa"],
   "license": "MIT"
 }
