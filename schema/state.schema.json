@@ -1,0 +1,37 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://icento/vblueprint/state.schema.json",
+  "title": "vblueprint workflow state",
+  "description": "docs/.state.json — the vblueprint workflow engine registry. Keyed by request id (REQ-<token>) with no global counter, so parallel-branch creates merge cleanly. Mutated by bin/vblueprint.mjs, not hand-edited.",
+  "type": "object",
+  "required": ["version", "requests"],
+  "additionalProperties": false,
+  "properties": {
+    "version": { "const": 1 },
+    "requests": {
+      "type": "object",
+      "propertyNames": { "pattern": "^REQ-[0-9a-z]{4}$" },
+      "additionalProperties": {
+        "type": "object",
+        "required": ["slug", "title", "lane", "stage", "status", "created", "updated", "path"],
+        "additionalProperties": true,
+        "properties": {
+          "slug": { "type": "string" },
+          "title": { "type": "string" },
+          "lane": { "enum": ["trivial", "feature", "system"] },
+          "stage": { "type": "string" },
+          "status": {
+            "enum": ["draft", "clarified", "designed", "planned", "reviewed",
+              "implemented", "verified", "cancelled", "superseded"]
+          },
+          "created": { "type": "string", "format": "date-time" },
+          "updated": { "type": "string", "format": "date-time" },
+          "author": { "type": "string" },
+          "path": { "type": "string" },
+          "spec_items": { "type": "array", "items": { "type": "string" } },
+          "note": { "type": "string" }
+        }
+      }
+    }
+  }
+}

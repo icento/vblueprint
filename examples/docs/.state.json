@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "requests": {
+    "REQ-a1b2": {
+      "slug": "add-api-key-auth",
+      "title": "Add API key authentication to the public API",
+      "lane": "feature",
+      "stage": "verified",
+      "status": "verified",
+      "created": "2026-06-23T09:00:00.000Z",
+      "updated": "2026-06-23T15:30:00.000Z",
+      "author": "ky",
+      "path": "docs/requests/add-api-key-auth-a1b2",
+      "spec_items": ["REQ-a1b2-01", "REQ-a1b2-02", "REQ-a1b2-03"]
+    }
+  }
+}

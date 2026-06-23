@@ -1,0 +1,12 @@
+{
+  "version": "1",
+  "marketplace": {
+    "vblueprint": {
+      "name": "vblueprint",
+      "displayName": "vblueprint",
+      "description": "Spec-driven, design-first workflow: clarify → design → plan → review → implement → QA, persisted as git-tracked docs that are the source of truth.",
+      "source": { "source": "github", "repo": "icento/vblueprint", "path": "./" },
+      "version": "0.1.0"
+    }
+  }
+}

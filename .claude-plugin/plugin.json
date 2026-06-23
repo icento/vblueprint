@@ -1,0 +1,12 @@
+{
+  "name": "vblueprint",
+  "displayName": "vblueprint",
+  "version": "0.1.0",
+  "description": "Spec-driven, design-first workflow. Clarify a request into a spec, make it a system design, plan it, verify the plan, implement, then QA — all persisted as git-tracked docs that are the source of truth implementation must follow.",
+  "author": {
+    "name": "icento",
+    "email": "ky.dangthe@icento.com.vn"
+  },
+  "keywords": ["spec-driven", "design-first", "workflow", "source-of-truth", "qa"],
+  "license": "MIT"
+}
