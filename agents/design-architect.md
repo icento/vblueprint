@@ -48,5 +48,20 @@ it silently:
 - IDs are coordination-free: `DM-<entity>` is name-derived; `ADR-<token>` uses a random 4-char token,
   never a counter.
 
+## Self-consistency pass (do this before returning)
+Your own output is the source of truth an implementer follows literally — internal contradictions
+become bugs and manual reconciliation downstream. Before returning, cross-check the documents you're
+producing against **each other** and resolve or explicitly flag every conflict:
+- **Entity ↔ ADR.** Each `DM-*` field/format/invariant must match the decision in any `ADR-*` that
+  governs it (e.g. an id described as "zero-padded" in `DM-*` but generated unpadded by the chosen
+  scheme, or an invariant like "never reused" that the chosen generation strategy can't actually hold).
+- **ADR ↔ ADR / ADR-internal.** No decision contradicts another, and no single ADR's "decision"
+  contradicts its own stated "consequences."
+- **API/WF ↔ DM.** Every `API-*` shape and `WF-*` **Components** binding references real `DM-*`
+  fields with consistent names and types.
+- **Design ↔ spec.** Every spec id is served, and nothing is designed that no spec id asks for.
+State the conflicts you found and how you reconciled them (or, if a conflict reveals a spec problem,
+escalate it via *Feedback up* rather than silently choosing a side).
+
 Return your design as structured Markdown ready to write into the request folder and `system/`,
 clearly indicating which files to create/update and their full contents.

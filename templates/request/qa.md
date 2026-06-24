@@ -2,6 +2,7 @@
 id: REQ-<token>
 artifact: qa
 status: <verified|open>
+verdict: <VERIFIED|OPEN>
 updated: <iso>
 ---
 

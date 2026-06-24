@@ -93,4 +93,83 @@ pass "cancel is terminal (drops from in-flight list)"
 node "$ENGINE" validate | grep -q '"ok": true' || fail "state failed validation"
 pass "state validates clean"
 
+# --- shorthand spec ids + verdict gates (a system-lane request) ---
+SID=$(node "$ENGINE" new-id --kind req --base "Add search" \
+  | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).id))')
+node "$ENGINE" register --id "$SID" --slug "add-search" --title "Add search" \
+  --lane system --author tester >/dev/null
+SREQ="$FIX/docs/requests/add-search-${SID#REQ-}"
+mkdir -p "$SREQ"
+cat > "$SREQ/spec.md" <<EOF
+---
+id: $SID
+---
+- **$SID-01** — first.
+- **$SID-02** — second.
+EOF
+# Plan references the spec items in SHORTHAND (-01 and bare 02), not full ids.
+cat > "$SREQ/plan.md" <<EOF
+---
+id: $SID
+---
+| # | Step | Target files | Satisfies |
+|---|------|--------------|-----------|
+| 1 | do A | \`src/s1.js\` | -01 |
+| 2 | do B | \`src/s2.js\` | 02 |
+EOF
+node "$ENGINE" set --id "$SID" --status planned --stage planned >/dev/null
+
+# 11. verify accepts shorthand spec ids instead of misreporting them uncovered
+node "$ENGINE" verify --id "$SID" | grep -q '"ok": true' \
+  || fail "verify should accept shorthand -01 / 02 in the Satisfies column"
+pass "verify accepts shorthand spec ids (-01 / 02)"
+
+# 12. gate: system lane cannot reach implemented without a passing review
+if node "$ENGINE" set --id "$SID" --status implemented >/dev/null 2>&1; then
+  fail "gate should block implemented without a passing review (system lane)"
+fi
+pass "gate blocks implemented without review verdict PASS"
+
+# 13. a passing review opens the implement gate
+cat > "$SREQ/review.md" <<EOF
+---
+id: $SID
+artifact: review
+status: reviewed
+verdict: PASS
+---
+ok
+EOF
+node "$ENGINE" set --id "$SID" --status reviewed --stage reviewed >/dev/null
+node "$ENGINE" set --id "$SID" --status implemented --stage implemented >/dev/null \
+  || fail "gate should allow implemented once review verdict is PASS"
+pass "gate allows implemented after review PASS"
+
+# 14. gate: verified needs QA VERIFIED *and* a clean verify (files must exist)
+if node "$ENGINE" set --id "$SID" --status verified >/dev/null 2>&1; then
+  fail "gate should block verified without a passing QA"
+fi
+mkdir -p "$FIX/src"; : > "$FIX/src/s1.js"; : > "$FIX/src/s2.js"
+cat > "$SREQ/qa.md" <<EOF
+---
+id: $SID
+artifact: qa
+status: verified
+verdict: VERIFIED
+---
+ok
+EOF
+node "$ENGINE" set --id "$SID" --status verified --stage verified >/dev/null \
+  || fail "gate should allow verified after QA VERIFIED and clean verify"
+pass "gate allows verified after QA VERIFIED + clean verify"
+
+# 15. --override records a deliberate bypass instead of failing, and keeps state valid
+OID=$(node "$ENGINE" new-id --kind req --base "Spike" \
+  | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).id))')
+node "$ENGINE" register --id "$OID" --slug "spike" --title "Spike" --lane system >/dev/null
+node "$ENGINE" set --id "$OID" --status implemented --override "spike, review to follow" >/dev/null \
+  || fail "--override should allow a gated transition"
+node "$ENGINE" validate | grep -q '"ok": true' || fail "state with an override record must stay valid"
+pass "--override bypasses the gate and is recorded in valid state"
+
 echo "vblueprint self-check: ALL PASSED"

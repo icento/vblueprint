@@ -33,6 +33,9 @@ Build it. Argument: `REQ-<token>` — `$ARGUMENTS`.
 6. **Update state.** When the plan is fully implemented, set `status: implemented` in the artifact
    frontmatter, then
    `node "${CLAUDE_PLUGIN_ROOT}/bin/vblueprint.mjs" set --id REQ-<token> --status implemented --stage implemented`.
+   On the **system lane** the engine gates this transition: it's rejected unless `review.md` records
+   verdict `PASS`. If it's blocked, the plan never cleared review — go back through `/vblueprint:vblueprint-review`
+   rather than forcing it (a justified exception can be recorded with `set … --override "<reason>"`).
    Hand off to `/vblueprint:vblueprint-qa REQ-<token>`.
 
 ## Rules

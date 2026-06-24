@@ -31,10 +31,13 @@ drifted from the source of truth. Argument: `REQ-<token>` — `$ARGUMENTS`.
 
 5. **Verdict & state.** First run `node "${CLAUDE_PLUGIN_ROOT}/bin/vblueprint.mjs" verify --id REQ-<token>`
    — it must be `ok` (every spec item covered, no orphan steps, all mapped files exist). If all spec
-   items pass, no drift remains, and verify is green, set `status: verified` in the artifact
-   frontmatter, then
+   items pass, no drift remains, and verify is green, set `verdict: VERIFIED` (and `status: verified`)
+   in the artifact frontmatter, then
    `node "${CLAUDE_PLUGIN_ROOT}/bin/vblueprint.mjs" set --id REQ-<token> --status verified --stage verified`.
-   Otherwise leave it open with the outstanding items listed, and tell the user what remains.
+   Otherwise write `verdict: OPEN`, leave it open with the outstanding items listed, and tell the user
+   what remains. The engine **gates** this transition: `--status verified` is rejected unless `qa.md`
+   records `VERIFIED` and `verify` is clean — don't force it; resolve the gap. A genuine, documented
+   exception can be recorded with `set … --override "<reason>"`, which is logged in state, not hidden.
 
 ## Rules
 

@@ -33,6 +33,8 @@ under-alignment and over-alignment now, when fixes are free. Argument: `REQ-<tok
 
 ## Rules
 
-- Be a skeptic, not a rubber stamp. A review that finds nothing on a non-trivial plan is suspect —
-  push the reviewer to look harder.
+- Be a skeptic, not a rubber stamp: push the reviewer to search hard before concluding a plan is
+  clean. But the verdict is decided by **severity, not finding count** — REVISE on ≥1 high-severity
+  finding (or a compounding cluster of mediums); otherwise PASS, recording low/medium findings as
+  advice. A genuinely clean plan is an acceptable PASS; don't inflate cosmetics to look diligent.
 - Cheaper to fix a plan than a codebase. Take this gate seriously.

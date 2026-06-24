@@ -7,7 +7,9 @@
 //   init                       scaffold docs/ (system/, requests/, .state.json)
 //   new-id   --kind req|adr --base "<title>"   mint a collision-free id (globs first)
 //   register --id --slug --title --lane [--author] [--path]   add a request entry
-//   set      --id [--status] [--stage] [--lane] [--spec-items a,b] [--note]
+//   set      --id [--status] [--stage] [--lane] [--spec-items a,b] [--note] [--override "<why>"]
+//            gated transitions: -> implemented (system lane) needs review.md verdict PASS;
+//            -> verified needs qa.md verdict VERIFIED and a clean verify. --override records a bypass.
 //   list     [--all]           list requests (default: in-flight only)
 //   status   [--hook]          in-flight requests (terse with --hook, for SessionStart)
 //   verify   [--id REQ-xxxx]   check plan↔spec coverage, orphan steps, file existence
@@ -115,7 +117,23 @@ function specItems(reqPath) {
   return [...set];
 }
 
-function planRows(reqPath) {
+// Extract spec-item refs from a plan "Satisfies" cell. Full ids (REQ-xxxx-NN) are taken
+// verbatim; bare shorthand (-NN or NN) is expanded against the request's own token, so a
+// legible plan that writes "-02" instead of "REQ-xxxx-02" isn't misreported as uncovered.
+function specRefs(cell, id) {
+  const set = new Set(cell.match(/REQ-[0-9a-z]{4}-\d{2,}/g) || []);
+  if (id) {
+    const tok = id.replace(/^REQ-/, '');
+    const rest = cell.replace(/REQ-[0-9a-z]{4}-\d{2,}/g, ' '); // don't re-pick a full id's suffix
+    for (const t of rest.split(/[\s,;|]+/)) {
+      const m = t.match(/^-?(\d{2,})$/);
+      if (m) set.add(`REQ-${tok}-${m[1]}`);
+    }
+  }
+  return [...set];
+}
+
+function planRows(reqPath, id) {
   const p = join(PROJECT, reqPath, 'plan.md');
   if (!existsSync(p)) return null;
   const rows = [];
@@ -125,11 +143,24 @@ function planRows(reqPath) {
     // a data row looks like: | 1 | step | `file` | REQ-xxxx-01 |
     if (cells.length >= 5 && /^\d+$/.test(cells[1])) {
       const files = cells[3].split(/[,;]|<br\/?>/).map((s) => s.replace(/`/g, '').trim()).filter(Boolean);
-      const specs = cells[4].match(/REQ-[0-9a-z]{4}-\d{2,}/g) || [];
-      rows.push({ step: cells[1], files, specs });
+      rows.push({ step: cells[1], files, specs: specRefs(cells[4], id) });
     }
   }
   return rows;
+}
+
+// Parse leading YAML-ish frontmatter (flat `key: value` pairs) from a doc. Returns null if
+// the file is absent, {} if it has no frontmatter block. Used by the verdict gates.
+function frontmatter(absPath) {
+  if (!existsSync(absPath)) return null;
+  const m = readFileSync(absPath, 'utf8').match(/^---\n([\s\S]*?)\n---/);
+  if (!m) return {};
+  const fm = {};
+  for (const line of m[1].split('\n')) {
+    const kv = line.match(/^([A-Za-z_][\w-]*):\s*(.*)$/);
+    if (kv) fm[kv[1]] = kv[2].trim();
+  }
+  return fm;
 }
 
 const isPlaceholder = (f) => f === '' || /[<>]/.test(f) || f.includes('path/to');
@@ -178,12 +209,54 @@ function cmdRegister(args) {
   emit({ ok: true, id: args.id, entry: state.requests[args.id] });
 }
 
+// Verdict gates: a transition into a gated status must be earned by a passing upstream
+// artifact, not merely asserted. Returns a human-readable reason the transition is blocked,
+// or null if it's allowed. The strongest part of the workflow (review/QA verdicts) is thereby
+// enforced by the engine instead of relying on the orchestrator to honor it.
+function gateReason(id, r, target) {
+  const reqAbs = (f) => join(PROJECT, r.path, f);
+  if (target === 'implemented' && r.lane === 'system') {
+    const fm = frontmatter(reqAbs('review.md'));
+    if (fm === null) return 'system lane requires a passing plan review before implement (review.md missing)';
+    if (!/^PASS$/i.test(fm.verdict || '')) return `plan review verdict is "${fm.verdict || 'unset'}", need PASS`;
+  }
+  if (target === 'verified') {
+    const fm = frontmatter(reqAbs('qa.md'));
+    if (fm === null) return 'verified requires a passing QA (qa.md missing)';
+    const verdict = (fm.verdict || fm.status || '').trim();
+    if (!/^VERIFIED$/i.test(verdict)) return `QA verdict is "${verdict || 'unset'}", need VERIFIED`;
+    const v = verifyRequest(id, r);
+    if (!v.ok) {
+      const bits = [];
+      if (v.plan === 'missing') bits.push('plan missing');
+      if (v.uncoveredSpecItems && v.uncoveredSpecItems.length) bits.push(`uncovered ${v.uncoveredSpecItems.join(',')}`);
+      if (v.orphanSteps && v.orphanSteps.length) bits.push(`orphan steps ${v.orphanSteps.join(',')}`);
+      if (v.missingFiles && v.missingFiles.length) bits.push(`missing files ${v.missingFiles.join(',')}`);
+      return `traceability verify is failing (${bits.join('; ') || 'see verify'})`;
+    }
+  }
+  return null;
+}
+
 function cmdSet(args) {
   if (!args.id) die('set: --id required');
   const state = readState();
   const r = state.requests[args.id];
   if (!r) die(`set: unknown request ${args.id}`);
-  if (args.status) { if (!STATUSES.includes(args.status)) die(`bad status "${args.status}"`); r.status = args.status; }
+  if (args.status) {
+    if (!STATUSES.includes(args.status)) die(`bad status "${args.status}"`);
+    const blocked = gateReason(args.id, r, args.status);
+    if (blocked) {
+      if (args.override) {
+        const reason = args.override === true ? 'unspecified' : String(args.override);
+        (r.overrides || (r.overrides = [])).push({ to: args.status, gate: blocked, reason, at: nowISO() });
+      } else {
+        die(`cannot advance ${args.id} to "${args.status}" — ${blocked}.\n`
+          + `  Fix the upstream gate, or pass --override "<reason>" to record a deliberate bypass.`);
+      }
+    }
+    r.status = args.status;
+  }
   if (args.stage) r.stage = args.stage;
   if (args.lane) { if (!LANES.includes(args.lane)) die(`bad lane "${args.lane}"`); r.lane = args.lane; }
   if (args['spec-items']) r.spec_items = String(args['spec-items']).split(',').map((s) => s.trim()).filter(Boolean);
@@ -214,6 +287,30 @@ function cmdStatus(args) {
   emit({ inflight: inflight.map(([id, r]) => ({ id, ...r })) });
 }
 
+// Traceability check for one request: full spec coverage, no orphan steps, and (once the
+// request claims to be implemented) every mapped file present. Reused by the verify command
+// and the `verified` transition gate.
+function verifyRequest(id, r) {
+  const spec = specItems(r.path);
+  const rows = planRows(r.path, id);
+  const e = { id, lane: r.lane, status: r.status, specItems: spec.length };
+  if (rows === null) { e.plan = 'missing'; e.ok = false; return e; }
+  const covered = new Set(rows.flatMap((x) => x.specs));
+  e.uncoveredSpecItems = spec.filter((s) => !covered.has(s));
+  e.orphanSteps = rows.filter((x) => x.specs.length === 0).map((x) => x.step);
+  const missing = [];
+  for (const x of rows) for (const f of x.files) {
+    if (isPlaceholder(f)) continue;
+    if (!existsSync(resolve(PROJECT, f))) missing.push(f);
+  }
+  e.missingFiles = [...new Set(missing)];
+  // Missing files only count against a request once it claims to be implemented.
+  const filesMatter = r.status === 'implemented' || r.status === 'verified';
+  e.ok = e.uncoveredSpecItems.length === 0 && e.orphanSteps.length === 0
+    && (!filesMatter || e.missingFiles.length === 0);
+  return e;
+}
+
 function cmdVerify(args) {
   const state = readState();
   const ids = args.id ? [args.id] : Object.keys(state.requests);
@@ -221,24 +318,7 @@ function cmdVerify(args) {
   for (const id of ids) {
     const r = state.requests[id];
     if (!r) { report.push({ id, error: 'unknown request' }); continue; }
-    const spec = specItems(r.path);
-    const rows = planRows(r.path);
-    const e = { id, lane: r.lane, status: r.status, specItems: spec.length };
-    if (rows === null) { e.plan = 'missing'; e.ok = false; report.push(e); continue; }
-    const covered = new Set(rows.flatMap((x) => x.specs));
-    e.uncoveredSpecItems = spec.filter((s) => !covered.has(s));
-    e.orphanSteps = rows.filter((x) => x.specs.length === 0).map((x) => x.step);
-    const missing = [];
-    for (const x of rows) for (const f of x.files) {
-      if (isPlaceholder(f)) continue;
-      if (!existsSync(resolve(PROJECT, f))) missing.push(f);
-    }
-    e.missingFiles = [...new Set(missing)];
-    // Missing files only count against a request once it claims to be implemented.
-    const filesMatter = r.status === 'implemented' || r.status === 'verified';
-    e.ok = e.uncoveredSpecItems.length === 0 && e.orphanSteps.length === 0
-      && (!filesMatter || e.missingFiles.length === 0);
-    report.push(e);
+    report.push(verifyRequest(id, r));
   }
   emit({ verify: report, ok: report.every((e) => e.ok) });
   if (!report.every((e) => e.ok)) process.exitCode = 1;

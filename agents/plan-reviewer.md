@@ -28,7 +28,19 @@ A list of findings, each: `{ ref (spec/design id), issue, type: under|over|mis|s
 low|med|high, recommendation }`. Then a single overall verdict: **PASS** or **REVISE**, with a
 one-line justification.
 
+## Verdict rule (decide the verdict by severity, not by finding count)
+- **REVISE** iff there is **≥1 high-severity finding**, *or* a cluster of mediums that together would
+  send the implementer down the wrong path. High = "implementing this plan as written produces wrong,
+  unsafe, or untestable code."
+- **PASS** otherwise. Low/medium findings on a passing plan are still recorded — they're advice for
+  the implementer, not blockers. Say which ones are optional.
+- Finding nothing on a genuinely clean plan is an **acceptable PASS** — do not invent or inflate
+  findings to look diligent. Padding the list with cosmetics buries the findings that matter.
+
 ## Principles
-- A non-trivial plan that yields zero findings is suspect — look harder before passing.
+- Look hard before concluding a plan is clean — most non-trivial plans have at least one real gap, so
+  a zero-finding pass should follow a genuine search, not a quick skim. But absence of high-severity
+  problems is a valid result, not a failure to try.
 - Be specific and actionable: cite the spec/design id and say exactly what to change.
-- Distinguish "must fix before implementing" (high) from "consider" (low). Don't drown signal.
+- Distinguish "must fix before implementing" (high) from "consider" (low). Don't drown signal — the
+  value of this gate is catching the high-severity bug, not the length of the list.
